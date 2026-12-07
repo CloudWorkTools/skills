@@ -1,4 +1,4 @@
-<!-- upstream-batch:91ce3d3d7178cbfc2cd7a16c9cb6866371354ae792520c54ec40eb4907b7951f -->
+<!-- upstream-batch:0c33275177692252209b004f6d21caa79be7156bdc63b22d4e7466ec89046eb3 -->
 # 待審查的教學技能上游更新
 
 這是更新通知，不是已完成的技能整合。請勿只合併報告就視為完成更新。
@@ -7,11 +7,11 @@
 
 變更：skill-directory
 
-[來源快照](https://github.com/mattpocock/skills/tree/49dd158d1076134a641b33efb035946536778336/skills/productivity/teach) · [差異比較（整個上游 repo）](https://github.com/mattpocock/skills/compare/3cca18b368ae95cdbdebbff572ccafa662551015...49dd158d1076134a641b33efb035946536778336)
+[來源快照](https://github.com/mattpocock/skills/tree/b2fb44151ea2afdfc7a15b5928eff495285e2dc4/skills/productivity/teach) · [差異比較（整個上游 repo）](https://github.com/mattpocock/skills/compare/3cca18b368ae95cdbdebbff572ccafa662551015...b2fb44151ea2afdfc7a15b5928eff495285e2dc4)
 
 - 已審查版本：`3cca18b368ae95cdbdebbff572ccafa662551015`
-- 待審查版本：`49dd158d1076134a641b33efb035946536778336`
-- 目錄 fingerprint：`2a201b3696251afb5a3042e14b43b00303efbfe6465f280f8f9bc70e7db81f38`
+- 待審查版本：`b2fb44151ea2afdfc7a15b5928eff495285e2dc4`
+- 目錄 fingerprint：`eb4bf8cfd9d9cc5714f87e7753fd50bb1554b78d75f61f1b2132599210f99b9c`
 - 授權 SHA：`f1dd2c09108dde1a5f56097cee8461b3ea834499`
 
 ## 人工整合清單

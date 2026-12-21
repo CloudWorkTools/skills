@@ -25,12 +25,14 @@ hooks, scope, budgets or reviews, start agents or protect merges.
    updates in the current context without a separate agent.
    For small changes, use one tool call to read the index, contracts, manifest,
    affected source, example flow and Git status together. In the next call write
-   the changes and run the checks in order, preserving diagnostics. Expand if
+   the changes only after pinning and filtering impact. Run checks in order,
+   stop on failure and preserve diagnostics. Expand if
    inputs are missing or checks fail. Prefer targeted diagnostics over script dumps.
    When generating a flow, trace each exit against source. Preserve exact data
    transformations (including delimiters), side-effect order and failure cleanup.
-   Map each node to its owning path and symbol. For new Python files register
-   path and kind=python initially. Let snapshot populate hashes and symbols.
+   Map each node to its path and, in AST mode, symbol. For new Python files register
+   path and kind=python initially, or kind=file without mappable symbols.
+   Let snapshot populate hashes and symbols.
 2. Pin one trusted base and exact candidate. Once stable, update affected flows,
    mappings and registrations. Keep local tests/config in feature policy_inputs.
    Isolate partial staging first. Worktree-only `snapshot` refreshes all registered
@@ -55,7 +57,7 @@ hooks, scope, budgets or reviews, start agents or protect merges.
    Reuse complete, current evidence. Retry only after a concrete fix or restored
    missing material within the shared budget, even if the fingerprint is unchanged.
 6. Run `check --base <sha>` and project gates. In existing evidence record base,
-   candidate, feature IDs, fingerprints, source status, mechanical result, required
+   candidate commit or snapshot identity, feature IDs, fingerprints, source status, mechanical result, required
    or optional review, runtime, visual and human approvals separately. Report
    missing access and usage including retries. Unknown usage cannot prove savings.
 

@@ -240,7 +240,7 @@ def indexed(items, key, label):
     return result
 
 
-def load(tree, manifest_path, verify=True):
+def load(tree, manifest_path, stale=None):
     manifest = tree.json(manifest_path)
     require(manifest.get('version') == 1, 'manifest version must be 1')
     scope = manifest['scope']
@@ -251,12 +251,14 @@ def load(tree, manifest_path, verify=True):
     require(features, 'manifest has no features')
     for path, source in sources.items():
         actual = source_record(tree, source)
-        if verify:
-            for key, value in actual.items():
-                require(source.get(key) == value, 'stale ' + key + ': ' + path + '; run snapshot')
-    if verify:
-        included = {path for path in tree.entries if any(fnmatch.fnmatchcase(path, p) for p in scope['include']) and not any(fnmatch.fnmatchcase(path, p) for p in scope['exclude'])}
-        require(included <= sources.keys(), 'unregistered source inputs: ' + ', '.join(sorted(included - sources.keys())))
+        for key, value in actual.items():
+            if source.get(key) != value:
+                require(stale is not None, 'stale ' + key + ': ' + path + '; run snapshot')
+                stale.append(path)
+                source.update(actual)
+                break
+    included = {path for path in tree.entries if any(fnmatch.fnmatchcase(path, p) for p in scope['include']) and not any(fnmatch.fnmatchcase(path, p) for p in scope['exclude'])}
+    require(included <= sources.keys(), 'unregistered source inputs: ' + ', '.join(sorted(included - sources.keys())))
     limits = {'nodes': 25, 'branch_depth': 8, **manifest.get('limits', {})}
     require(all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in limits.values()), 'invalid complexity limits')
     require(1 <= limits['nodes'] <= 1000, 'supported node budget is 1..1000')
@@ -431,10 +433,16 @@ def review_status(tree, reviews, identity, fingerprint):
         return 'missing current review'
     for review in matching:
         try:
+            if review['evidence'] != f'docs/flow-evidence/reviews/{identity}/{fingerprint}.json':
+                continue
             evidence = tree.json(review['evidence'])
             if (isinstance(evidence, dict)
                     and all(evidence.get(key) == review[key] for key in ('feature', 'fingerprint', 'reviewer', 'verdict'))
-                    and evidence.get('findings') == []):
+                    and evidence.get('findings') == []
+                    and isinstance(evidence.get('evidence'), list) and evidence['evidence']
+                    and isinstance(evidence.get('limitations'), list)
+                    and all(isinstance(item, str) and item.strip()
+                            for field in ('evidence', 'limitations') for item in evidence[field])):
                 return None
         except (Invalid, KeyError, TypeError, ValueError, OSError):
             continue
@@ -521,7 +529,8 @@ def run(args):
         return
     oid = pinned_base(tree) if getattr(args, 'pinned_base', False) else resolve_base(
         tree, args.base, getattr(args, 'default_branch', None))
-    loaded = load(tree, args.manifest)
+    stale = []
+    loaded = load(tree, args.manifest, stale if args.command == 'explain' else None)
     current = fingerprints(tree, loaded, oid)
     if args.command == 'fingerprint':
         require(args.feature in current, 'unknown feature: ' + args.feature)
@@ -548,8 +557,8 @@ def run(args):
     require(isinstance(reviews, list), 'reviews must be a list')
     prior_features = previous[2] if previous else {}
     required = {identity for identity in affected
-                if loaded[2][identity].get('requires_review', True)
-                or (identity in prior_features and prior_features[identity].get('requires_review', True))}
+                if identity not in prior_features or prior_features[identity].get('requires_review', True)
+                or loaded[2][identity].get('requires_review', True)}
     missing = [{'feature': identity, 'reason': reason}
                for identity in sorted(required)
                if (reason := review_status(tree, reviews, identity, current[identity]))]
@@ -559,6 +568,7 @@ def run(args):
         print(json.dumps({'schema_version': 1, 'base': oid, 'mode': mode,
                           'affected': sorted(affected), 'resolved_base': oid, 'candidate': mode,
                           'affected_features': sorted(affected),
+                          'stale_sources': sorted(stale),
                           'required_review_features': sorted(required),
                           'fingerprints': {identity: current[identity] for identity in sorted(affected)},
                           'missing_review_evidence': missing}, sort_keys=True))

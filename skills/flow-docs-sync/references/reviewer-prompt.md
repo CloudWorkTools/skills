@@ -51,7 +51,8 @@ A hash, summary, old review or passing checker alone is not semantic proof.
 
 Return one JSON object per feature:
 {"feature":"<id>","fingerprint":"<provided>","reviewer":"<actual identity>",
- "verdict":"pass|fail|incomplete","findings":[],"evidence":[],"limitations":[]}
+ "verdict":"pass|fail|incomplete","findings":[],"evidence":["<version, ranges, test inputs and results>"],"limitations":[]}
+Use nonblank strings in both evidence and limitations. Evidence is mandatory for pass.
 Each finding names location, consequence and smallest correction. Evidence names
 versions, covered ranges and relevant tests/input identity. Demonstrated mismatch
 is fail even if other material is missing. Required gaps with no findings are

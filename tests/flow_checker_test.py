@@ -58,12 +58,55 @@ class CheckerTests(unittest.TestCase):
 
     def review(self, feature):
         fingerprint = self.cli('fingerprint', '--feature', feature, '--base', 'HEAD').strip()
-        evidence = 'reviews/' + feature + '.json'
+        evidence = f'docs/flow-evidence/reviews/{feature}/{fingerprint}.json'
         record = {'feature': feature, 'fingerprint': fingerprint, 'reviewer': 'independent', 'verdict': 'pass'}
-        self.write(evidence, json.dumps({**record, 'findings': []}))
+        self.write(evidence, json.dumps({**record, 'findings': [], 'evidence': ['app.py:1-5'], 'limitations': []}))
         self.manifest['reviews'] = [r for r in self.manifest['reviews'] if r['feature'] != feature]
         self.manifest['reviews'].append({**record, 'evidence': evidence})
         self.save()
+
+    def test_new_optional_feature_still_needs_first_review(self):
+        self.baseline()
+        self.manifest['features'].append(dict(self.manifest['features'][0], id='new', requires_review=False))
+        self.save()
+        report = json.loads(self.cli('explain', '--base', 'HEAD'))
+        self.assertEqual(report['required_review_features'], ['new'])
+        self.cli('check', '--base', 'HEAD', ok=False)
+        self.review('new')
+        self.cli('check', '--base', 'HEAD')
+
+    def test_preview_stale_index_without_approving_it(self):
+        self.baseline()
+        self.write('app.py', (self.root / 'app.py').read_text().replace('return VALUE', 'return 3'))
+        self.git('add', 'app.py')
+        before = self.git('write-tree')
+        report = json.loads(self.cli('explain', '--base', 'HEAD', '--staged'))
+        self.assertEqual(report['stale_sources'], ['app.py'])
+        self.assertEqual(report['affected_features'], ['one'])
+        self.assertEqual(before, self.git('write-tree'))
+        self.cli('snapshot')
+        updated = json.loads(self.cli('explain', '--base', 'HEAD'))
+        self.assertEqual(updated['fingerprints'], report['fingerprints'])
+        self.assertEqual(updated['stale_sources'], [])
+        self.assertIn('stale', self.cli('check', '--staged', '--base', 'HEAD', ok=False))
+        self.write('unknown.py', 'x = 1')
+        self.cli('explain', '--base', 'HEAD', ok=False)
+
+    def test_review_requires_complete_record_at_canonical_path(self):
+        self.baseline()
+        self.write('docs/one.mmd', 'flowchart LR\nA["changed"]\n')
+        self.review('one')
+        review = self.manifest['reviews'][0]
+        path = review['evidence']
+        valid = json.loads((self.root / path).read_text())
+        for fields in (dict(evidence=[]), dict(evidence=[' ']), dict(evidence=1), dict(limitations=False)):
+            with self.subTest(fields=fields):
+                self.write(path, json.dumps(valid | fields))
+                self.cli('check', '--base', 'HEAD', ok=False)
+        review['evidence'] = 'stub.json'
+        self.write('stub.json', json.dumps(valid))
+        self.save()
+        self.cli('check', '--base', 'HEAD', ok=False)
 
     def test_explicit_optional_review_reports_mechanics_separately(self):
         for feature in self.manifest['features']:
@@ -264,7 +307,7 @@ class CheckerTests(unittest.TestCase):
         self.cli('snapshot')
         self.manifest = json.loads((self.root / 'docs/flow-manifest.json').read_text())
         self.review('one')
-        self.write('reviews/one.json', '{}')
+        self.write(self.manifest['reviews'][0]['evidence'], '{}')
         report = json.loads(self.cli('explain', '--base', 'HEAD'))
         self.assertEqual({x['feature']: x['reason'] for x in report['missing_review_evidence']},
                          {'one': 'invalid review evidence', 'two': 'missing current review'})
@@ -394,7 +437,7 @@ class CheckerTests(unittest.TestCase):
         self.baseline()
         self.write('docs/one.mmd', 'flowchart LR\nA["changed"]\n')
         self.review('one')
-        self.write('reviews/one.json', '{}')
+        self.write(self.manifest['reviews'][0]['evidence'], '{}')
         self.cli('check', '--base', 'HEAD', ok=False)
 
     def test_bad_diagrams(self):

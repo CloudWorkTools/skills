@@ -100,7 +100,7 @@ This is an initial skeleton; run `snapshot` to populate source fingerprints befo
 ```
 
 `requires_review` is a per-feature boolean. Omission means `true` for backward
-compatibility. New adoption requires independent initial review; subsequently
+compatibility. Every feature absent from the trusted base requires independent initial review, even with an explicit false flag; subsequently
 ordinary low-risk maintenance may explicitly use `false`. Keep `true` for
 important cross-module contracts, security/data-loss risk and project-required
 review. Record risk decisions in existing task evidence; the checker validates
@@ -137,7 +137,7 @@ Reserve global `policy_inputs` for genuinely shared review/checker policy. Featu
 
 ## Change filtering and review cost
 
-The [colored workflow](../SKILL.md#change-filtering-and-synchronization-gate) distinguishes local mechanical checks from agent review. Source MD5 tracks file-byte integrity; normalized syntax hashes filter supported cosmetic edits before feature fingerprints determine review obligations. The checker does not use diff size or ask an agent to classify every changed line.
+The [maintenance workflow](../SKILL.md#change-filtering-and-synchronization-gate) distinguishes local mechanical checks from agent review. Source MD5 tracks file-byte integrity; normalized syntax hashes filter supported cosmetic edits before feature fingerprints determine review obligations. The checker does not use diff size or ask an agent to classify every changed line.
 
 | Change | Mechanical impact | Flow and review obligation |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ Python docstrings remain AST content. Whitespace inside literals and recognized 
 
 The cost reduction is fewer unrelated flow rewrites and semantic-review calls. Reviewers need complete relevant base/candidate sources, direct module context, dependency contracts, flows and test evidence. They expand to dependency implementation when the boundary cannot be established from those contracts; transitive hashing does not make every unrelated dependency line mandatory reading. `depends_on` must account for cross-feature impact. Whole-file mode cannot recover an omitted cross-file dependency; inventory it and extend mappings/dependency links or the adopted scope.
 
-Fingerprints bind the exact comparison base and relevant content, so changed inputs invalidate affected evidence. No affected features means no new review obligation; it does not reauthenticate previous reviews. Initial adoption treats all candidate features as affected; configure initial independent review for all features. The checker enforces declared feature flags, so it does not alone prove adoption policy compliance. An invalid base fails; comparing a committed candidate with itself via `--base HEAD` creates an empty comparison and cannot establish change review. CI must select the intended base/candidate and enforce its result through required checks and protected merge settings.
+Fingerprints bind the exact comparison base and relevant content, so changed inputs invalidate affected evidence. No affected features means no new review obligation; it does not reauthenticate previous reviews. Initial adoption treats all candidate features as affected; configure initial independent review for all features. The checker requires initial review regardless of the maintenance flag. It cannot authenticate the reviewer. An invalid base fails; comparing a committed candidate with itself via `--base HEAD` creates an empty comparison and cannot establish change review. CI must select the intended base/candidate and enforce its result through required checks and protected merge settings.
 
 ## Delivery triggers and generation
 
@@ -203,9 +203,9 @@ python3 tools/flow-docs/flow_checker.py explain --root . --base <trusted-base> -
 python3 tools/flow-docs/flow_checker.py packet --root . --base <trusted-base> --staged --feature job.run
 ```
 
-`explain` validates the same source/mapping/diagram inputs and returns all affected
+`explain` recomputes stale candidate records in memory and lists their paths in `stale_sources`. Never import a provisional fingerprint. The base, inventory, mappings and diagrams remain strict. Refresh the isolated candidate with `snapshot` and stage intended updates before final staged validation. The report returns all affected
 features, fingerprints and missing/invalid review declarations in one JSON result.
-Its exit zero means the report was produced, not that reviews passed. `required_review_features` lists affected features required by candidate or base policy; `missing_review_evidence` covers that set only. Optional features remain in `affected_features` and `fingerprints`. `check`
+Its exit zero means the report was produced, not that reviews passed. `required_review_features` lists affected features absent from the base or required by candidate or base policy; `missing_review_evidence` covers that set only. Optional features remain in `affected_features` and `fingerprints`. `check`
 still fails for any required missing or invalid review.
 
 `packet` validates the candidate, then returns direct feature inputs from the
@@ -285,9 +285,9 @@ For interactions that benefit from `sequenceDiagram`, subgraphs or richer notati
 
 ## Agent review records
 
-For features requiring review, dispatch [the independent reviewer prompt](reviewer-prompt.md) when a fresh-subagent facility is available. Ordinary source-verified maintenance with explicit `requires_review: false` needs no second agent. Provide raw source/dependencies in addition to diff and flows; those alone may omit critical context. Retain required human approvals where repository policy specifies them.
+For features requiring review, dispatch [the independent reviewer prompt](reviewer-prompt.md) when a fresh-subagent facility is available. After initial review, ordinary source-verified maintenance with explicit `requires_review: false` needs no second agent. Provide raw source/dependencies in addition to diff and flows; those alone may omit critical context. Retain required human approvals where repository policy specifies them.
 
-Save the reviewer response at the review-evidence path specified in the [project-file layout](#project-file-layout). Each manifest review entry contains `feature`, `fingerprint`, `reviewer`, `verdict: "pass"` and `evidence` pointing to that exact file. The file must identify the same feature, fingerprint, reviewer and passing verdict, with an empty `findings` list. A failed/incomplete response or stale fingerprint is rejected.
+Save the reviewer response at the review-evidence path specified in the [project-file layout](#project-file-layout). Each manifest review entry contains `feature`, `fingerprint`, `reviewer`, `verdict: "pass"` and `evidence` pointing to that exact file. The file must identify the same feature, fingerprint, reviewer and passing verdict, with empty `findings`, a nonempty `evidence` array of nonblank strings and a `limitations` array of nonblank strings (possibly empty). Use exactly `docs/flow-evidence/reviews/<feature>/<fingerprint>.json`. Verify independent identity through trusted project controls before import. A reviewer name cannot establish independence. A failed/incomplete response or stale fingerprint is rejected.
 
 Follow [review preparation](reviewer-prompt.md#review-preparation) for versioned material and full-feature responsibility. Partial passes cannot establish a feature review. Required unread/truncated material leaves review incomplete; raw attempts and recovery counts belong in existing task evidence. The checker validates declarations, not actual read coverage or retry counts.
 
